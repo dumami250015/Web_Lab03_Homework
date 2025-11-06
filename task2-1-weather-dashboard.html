@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-R">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        
+        .search-box {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .search-box input {
+            width: 70%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        
+        .search-box button {
+            width: 28%;
+            padding: 12px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-left: 1.5%;
+        }
+        
+        .weather-card {
+            background: rgba(255, 255, 255, 0.9);
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+        }
+        
+        .current-weather {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .current-weather-info {
+            flex-basis: 300px;
+        }
+        
+        .temp-display {
+            font-size: 60px;
+            font-weight: bold;
+        }
+
+        .icon-display {
+            font-size: 80px;
+            text-align: right;
+            flex-grow: 1;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 20px;
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+        }
+
+        .details-item {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            text-align: center;
+        }
+        
+        .forecast-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 10px;
+        }
+        
+        .forecast-item {
+            background: rgba(255, 255, 255, 0.85);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .forecast-item h3 {
+            font-size: 16px;
+            margin-bottom: 5px;
+        }
+
+        .forecast-icon {
+            font-size: 40px;
+        }
+
+        .forecast-temp {
+            font-size: 18px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 18px;
+            color: white;
+        }
+        
+        .error {
+            background: #dc3545;
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .recent-searches {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .recent-city {
+            padding: 5px 15px;
+            background: #e9ecef;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .recent-city:hover {
+            background: #dee2e6;
+        }
+
+        @media (max-width: 600px) {
+            .search-box input,
+            .search-box button {
+                width: 100%;
+                margin: 5px 0;
+            }
+            .current-weather {
+                flex-direction: column;
+                text-align: center;
+            }
+            .icon-display {
+                text-align: center;
+                margin-top: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 style="color: white; text-align: center; margin-bottom: 30px;">
+            Weather Dashboard
+        </h1>
+        
+        <div class="search-box">
+            <input type="text" id="cityInput" placeholder="Enter city name..." 
+                   onkeypress="if(event.key==='Enter') searchWeather()">
+            <button onclick="searchWeather()">Search</button>
+            <div class="recent-searches" id="recentSearches"></div>
+        </div>
+        
+        <div id="errorMessage"></div>
+        <div id="weatherDisplay"></div>
+        <div id="forecastDisplay"></div>
+    </div>
+
+    <script>
+        const API_KEY = '86fb56688fedfd10e9ada37efe3b2956'; 
+        
+        const weatherEl = document.getElementById('weatherDisplay');
+        const forecastEl = document.getElementById('forecastDisplay');
+        const errorEl = document.getElementById('errorMessage');
+        const cityInputEl = document.getElementById('cityInput');
+
+        async function fetchWeather(city) {
+            const url = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${API_KEY}&units=metric`;
+            const response = await fetch(url);
+            if (!response.ok) {
+                throw new Error('City not found. Please try again.');
+            }
+            return await response.json();
+        }
+        
+        async function fetchForecast(city) {
+            const url = `https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${API_KEY}&units=metric`;
+            const response = await fetch(url);
+            if (!response.ok) {
+                throw new Error('Forecast not found.');
+            }
+            return await response.json();
+        }
+        
+        function displayWeather(data) {
+            const icon = getWeatherIcon(data.weather[0].icon);
+            const description = data.weather[0].description
+                                .split(' ')
+                                .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                                .join(' ');
+
+            const weatherHTML = `
+                <div class="weather-card">
+                    <div class="current-weather">
+                        <div class="current-weather-info">
+                            <h2>${data.name}, ${data.sys.country}</h2>
+                            <div class="temp-display">${Math.round(data.main.temp)}&deg;C</div>
+                            <p><strong>${description}</strong></p>
+                        </div>
+                        <div class="icon-display">${icon}</div>
+                    </div>
+                    <div class="details-grid">
+                        <div class="details-item">
+                            <strong>Feels Like</strong><br>${Math.round(data.main.feels_like)}&deg;C
+                        </div>
+                        <div class="details-item">
+                            <strong>Humidity</strong><br>${data.main.humidity}%
+                        </div>
+                        <div class="details-item">
+                            <strong>Wind</strong><br>${data.wind.speed} m/s
+                        </div>
+                        <div class="details-item">
+                            <strong>Pressure</strong><br>${data.main.pressure} hPa
+                        </div>
+                    </div>
+                </div>
+            `;
+            weatherEl.innerHTML = weatherHTML;
+        }
+        
+        function displayForecast(data) {
+            const dailyForecasts = [];
+            for (let i = 0; i < data.list.length; i += 8) {
+                dailyForecasts.push(data.list[i]);
+            }
+
+            let forecastHTML = `
+                <h2 style="color: white; margin-bottom: 15px;">5-Day Forecast</h2>
+                <div class="forecast-grid">
+            `;
+
+            dailyForecasts.slice(0, 5).forEach(day => {
+                const date = new Date(day.dt * 1000);
+                const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
+                const icon = getWeatherIcon(day.weather[0].icon);
+
+                forecastHTML += `
+                    <div class="forecast-item">
+                        <h3>${dayName}</h3>
+                        <div class="forecast-icon">${icon}</div>
+                        <div class="forecast-temp">${Math.round(day.main.temp)}&deg;C</div>
+                        <p style="font-size: 14px; color: #555;">${day.weather[0].main}</p>
+                    </div>
+                `;
+            });
+
+            forecastHTML += `</div>`;
+            forecastEl.innerHTML = forecastHTML;
+        }
+        
+        async function searchWeather() {
+            const city = cityInputEl.value.trim();
+            if (!city) {
+                showError("Please enter a city name.");
+                return;
+            }
+
+            clearError();
+            weatherEl.innerHTML = `<div class="loading">Loading...</div>`;
+            forecastEl.innerHTML = '';
+
+            try {
+                const [weatherData, forecastData] = await Promise.all([
+                    fetchWeather(city),
+                    fetchForecast(city)
+                ]);
+
+                weatherEl.innerHTML = '';
+
+                displayWeather(weatherData);
+                displayForecast(forecastData);
+
+                saveRecentSearch(weatherData.name);
+                loadRecentSearches();
+
+            } catch (error) {
+                weatherEl.innerHTML = ''; 
+                showError(error.message);
+            }
+        }
+        
+        function saveRecentSearch(city) {
+            let searches = JSON.parse(localStorage.getItem('recentSearches')) || [];
+
+            searches = searches.filter(c => c.toLowerCase() !== city.toLowerCase());
+
+            searches.unshift(city);
+            
+            searches = searches.slice(0, 5);
+            
+            localStorage.setItem('recentSearches', JSON.stringify(searches));
+        }
+        
+        function loadRecentSearches() {
+            const searches = JSON.parse(localStorage.getItem('recentSearches')) || [];
+            const container = document.getElementById('recentSearches');
+            
+            container.innerHTML = ''; 
+            
+            if (searches.length > 0) {
+                const label = document.createElement('span');
+                label.style.color = '#666';
+                label.style.marginRight = '5px';
+                label.textContent = 'Recent:';
+                container.appendChild(label);
+            }
+
+            searches.forEach(city => {
+                const cityEl = document.createElement('span');
+                cityEl.className = 'recent-city';
+                cityEl.textContent = city;
+                cityEl.onclick = () => {
+                    cityInputEl.value = city;
+                    searchWeather();
+                };
+                container.appendChild(cityEl);
+            });
+        }
+        
+        function showError(message) {
+            errorEl.innerHTML = `<div class="error">${message}</div>`;
+        }
+        
+        function clearError() {
+            errorEl.innerHTML = '';
+        }
+
+        function getWeatherIcon(iconCode) {
+            switch (iconCode.slice(0, 2)) {
+                case '01': return iconCode.endsWith('n') ? '🌙' : '☀️'; 
+                case '02': return '⛅️'; 
+                case '03': return '☁️'; 
+                case '04': return '☁️'; 
+                case '09': return '🌧️'; 
+                case '10': return '🌦️'; 
+                case '11': return '⛈️'; 
+                case '13': return '❄️'; 
+                case '50': return '🌫️'; 
+                default: return '🌡️';
+            }
+        }
+        
+        // Initialize: Load recent searches when the page loads
+        document.addEventListener('DOMContentLoaded', loadRecentSearches);
+    </script>
+</body>
+</html>

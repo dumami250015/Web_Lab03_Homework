@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-R">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Repo Finder</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0d1117;
+            color: #c9d1d9;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        
+        .header h1 {
+            color: #58a6ff;
+            margin-bottom: 10px;
+        }
+        
+        .search-container {
+            background: #161b22;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            border: 1px solid #30363d;
+        }
+        
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .search-box input {
+            flex: 1;
+            padding: 12px;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            color: #c9d1d9;
+            font-size: 16px;
+        }
+        
+        .search-box button {
+            padding: 12px 30px;
+            background: #238636;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        
+        .search-box button:hover {
+            background: #2ea043;
+        }
+        
+        .filters {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .filters label {
+            color: #8b949e;
+        }
+        
+        .filters select {
+            padding: 8px 12px;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            color: #c9d1d9;
+        }
+        
+        .repo-card {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+        
+        .repo-card:hover {
+            transform: translateY(-2px);
+            border-color: #58a6ff;
+        }
+        
+        .repo-name {
+            color: #58a6ff;
+            font-size: 20px;
+            font-weight: bold;
+            text-decoration: none;
+        }
+        
+        .repo-name:hover {
+            text-decoration: underline;
+        }
+
+        .repo-owner {
+            color: #8b949e;
+            font-size: 16px;
+        }
+        
+        .repo-description {
+            color: #8b949e;
+            margin: 10px 0;
+            font-size: 15px;
+        }
+        
+        .repo-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            font-size: 14px;
+            color: #8b949e;
+            margin-top: 15px;
+        }
+        
+        .language-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            background: #1f6feb;
+            border-radius: 12px;
+            font-size: 12px;
+            color: white;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #8b949e;
+            font-size: 18px;
+        }
+        
+        .error {
+            background: #da3633;
+            color: white;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .load-more {
+            text-align: center;
+            margin: 30px 0;
+        }
+        
+        .load-more button {
+            padding: 12px 40px;
+            background: #21262d;
+            border: 1px solid #30363d;
+            color: #c9d1d9;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        
+        .load-more button:hover {
+            background: #30363d;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 GitHub Repository Finder</h1>
+            <p style="color: #8b949e;">Search and explore GitHub repositories</p>
+        </div>
+        
+        <div class="search-container">
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Search repositories..." 
+                       onkeypress="if(event.key==='Enter') performSearch()">
+                <button onclick="performSearch()">Search</button>
+            </div>
+            
+            <div class="filters">
+                <label>Sort by:</label>
+                <select id="sortSelect" onchange="performSearch()">
+                    <option value="stars">⭐ Stars</option>
+                    <option value="forks">🔱 Forks</option>
+                    <option value="updated">🕒 Recently Updated</option>
+                </select>
+            </div>
+        </div>
+        
+        <div id="errorMessage"></div>
+        <div id="repoList"></div>
+        <div id="loadMoreContainer"></div>
+    </div>
+
+    <script>
+        let currentPage = 1;
+        let currentQuery = '';
+        let totalResults = 0;
+        
+        const repoListEl = document.getElementById('repoList');
+        const errorEl = document.getElementById('errorMessage');
+        const loadMoreEl = document.getElementById('loadMoreContainer');
+        
+        async function searchRepositories(query, sort = 'stars', page = 1) {
+            const url = `https://api.github.com/search/repositories?q=${query}&sort=${sort}&page=${page}&per_page=10`;
+            const response = await fetch(url);
+            
+            if (!response.ok) {
+                if (response.status === 403) {
+                    throw new Error('API rate limit exceeded. Please wait and try again.');
+                }
+                throw new Error(`Error: ${response.status} ${response.statusText}`);
+            }
+            
+            return await response.json();
+        }
+        
+        function displayRepositories(data, append = false) {
+            if (!append) {
+                repoListEl.innerHTML = ''; // Clear for new search
+                totalResults = data.total_count;
+            }
+
+            if (data.items.length === 0 && !append) {
+                repoListEl.innerHTML = '<div class="loading">No results found.</div>';
+                loadMoreEl.innerHTML = ''; // Clear "Load More"
+                return;
+            }
+
+            // Create and append repo cards
+            data.items.forEach(repo => {
+                const cardHTML = createRepoCard(repo);
+                repoListEl.insertAdjacentHTML('beforeend', cardHTML);
+            });
+
+            // Update "Load More" button visibility
+            const currentItemCount = repoListEl.children.length;
+            if (currentItemCount < totalResults) {
+                loadMoreEl.innerHTML = `
+                    <div class="load-more">
+                        <button onclick="loadMore()">Load More Results</button>
+                    </div>
+                `;
+            } else {
+                loadMoreEl.innerHTML = ''; // All results loaded
+            }
+        }
+        
+        function createRepoCard(repo) {
+            const description = repo.description ? repo.description : '<i>No description available.</i>';
+            const language = repo.language ? `<span class="language-badge">${repo.language}</span>` : '';
+            
+            return `
+                <div class="repo-card">
+                    <h3>
+                        <a href="${repo.html_url}" class="repo-name" target="_blank" rel="noopener noreferrer">
+                            ${repo.name}
+                        </a>
+                        <span class="repo-owner">by ${repo.owner.login}</span>
+                    </h3>
+                    <p class="repo-description">${description}</p>
+                    <div class="repo-meta">
+                        <span>⭐ ${formatNumber(repo.stargazers_count)} Stars</span>
+                        <span>🔱 ${formatNumber(repo.forks_count)} Forks</span>
+                        ${language}
+                    </div>
+                </div>
+            `;
+        }
+        
+        async function performSearch() {
+            const query = document.getElementById('searchInput').value;
+            const sort = document.getElementById('sortSelect').value;
+            
+            if (!query.trim()) {
+                showError('Please enter a search term.');
+                return;
+            }
+            
+            clearError();
+            repoListEl.innerHTML = '<div class="loading">Loading...</div>';
+            loadMoreEl.innerHTML = '';
+            
+            currentPage = 1;
+            currentQuery = query;
+            
+            try {
+                const data = await searchRepositories(currentQuery, sort, currentPage);
+                displayRepositories(data, false);
+            } catch (error) {
+                repoListEl.innerHTML = '';
+                showError(error.message);
+            }
+        }
+        
+        async function loadMore() {
+            currentPage++;
+            const sort = document.getElementById('sortSelect').value;
+            
+            // Show loading state on button
+            const loadBtn = document.querySelector('#loadMoreContainer button');
+            if (loadBtn) {
+                loadBtn.textContent = 'Loading...';
+                loadBtn.disabled = true;
+            }
+
+            try {
+                const data = await searchRepositories(currentQuery, sort, currentPage);
+                displayRepositories(data, true); // Append results
+            } catch (error) {
+                showError(error.message);
+                // Reset button on error
+                if (loadBtn) {
+                    loadBtn.textContent = 'Load More Results';
+                    loadBtn.disabled = false;
+                }
+            }
+        }
+        
+        function showError(message) {
+            errorEl.innerHTML = `<div class="error">${message}</div>`;
+        }
+        
+        function clearError() {
+            errorEl.innerHTML = '';
+        }
+        
+        function formatNumber(num) {
+            if (num >= 1000) {
+                return (num / 1000).toFixed(1) + 'k';
+            }
+            return num;
+        }
+    </script>
+</body>
+</html>
